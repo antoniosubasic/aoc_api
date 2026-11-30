@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.3](https://github.com/antoniosubasic/aoc_api/compare/v5.0.2...v5.0.3) - 2026-11-30
+
+### Dependencies
+
+- *(deps)* bump all dependencies to their latest compatible versions
+
 ## [5.0.2](https://github.com/antoniosubasic/aoc_api/compare/v5.0.1...v5.0.2) - 2026-10-17
 
 ### Dependencies
