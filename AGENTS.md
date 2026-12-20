@@ -5,7 +5,7 @@ This file provides guidance to coding agents when working with code in this repo
 ## What this is
 
 `aoc_api` is a library crate: a typed client for adventofcode.com that
-downloads inputs and samples, reads stars and submits answers. There is no
+downloads inputs and puzzle pages, reads stars and submits answers. There is no
 binary. Rust edition 2024, MSRV 1.88 (`rust-version` in `Cargo.toml`, built by
 a dedicated CI job).
 
@@ -51,7 +51,10 @@ parsing:
 - **`parse`** — every reply the site sends is a browser page, and reading it is
   the most fragile thing here, so it lives in one module with no I/O at all:
   free functions over `&str`, dependency-free (`between`/`all_between`/
-  `strip_tags`/`decode_entities`), **no `regex`**. `Submission` is what the
+  `strip_tags`/`decode_entities`), **no `regex`**. `articles` splits a puzzle page into one
+  `Article` per visible part; the `<pre>`-block sample calls are deprecated
+  since 5.1.0 and go away in 6.0.0, because markup cannot tell a sample from
+  an illustration. `Submission` is what the
   reply literally said; turning it into a `Verdict` is `session`'s job because
   two cases need a second request.
 - **`session`** — the endpoints. Each one is a free function over a

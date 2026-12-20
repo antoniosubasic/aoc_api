@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/crates/l/aoc_api.svg)](LICENSE)
 
 A typed client for [Advent of Code](https://adventofcode.com): downloads puzzle
-inputs and samples, reads how many stars an account has earned, and submits
+inputs and pages, reads how many stars an account has earned, and submits
 answers — identifying itself as the
 [automation guidelines](https://www.reddit.com/r/adventofcode/wiki/faqs/automation)
 ask. There is also a [C# version](https://github.com/antoniosubasic/AoC.API).
@@ -40,15 +40,20 @@ it stays out of header dumps, and never prints it in `Debug` output.
 | --- | --- |
 | `session.input_text(puzzle)` | the puzzle's personal input, without its trailing newline |
 | `session.input_lines(puzzle)` | the same, as `Vec<String>` |
-| `session.samples(puzzle)` | every sample block on the puzzle page |
-| `session.sample_text(puzzle, nth)` | the `nth` sample block, counting from one |
-| `session.sample_lines(puzzle, nth)` | the same, as `Vec<String>` |
+| `session.puzzle_page(puzzle)` | the puzzle page as the site sent it; `parse::articles` splits it into one `Article` per visible part |
 | `session.stars()` | `BTreeMap<Year, u8>` — stars earned per event |
 | `session.accepted_answer(puzzle, part)` | the answer the puzzle page shows as accepted |
 | `session.submit(puzzle, part, answer)` | a [`Verdict`](#verdicts-and-errors) |
 
 One session serves a whole event: it holds the cookie and the single HTTP
 client built from it, and which puzzle a call is about is an argument.
+
+`samples`, `sample_text` and `sample_lines` are deprecated since 5.1.0 and go
+away in 6.0.0. Markup alone cannot tell a sample input from an illustration of
+one, nor find the answer the puzzle expects for it, so the crate no longer
+pretends to. `parse::articles` hands over what the page does say reliably:
+each part's markup, its text, and its preformatted blocks read as the puzzle
+shows them.
 
 ### Without a session
 
