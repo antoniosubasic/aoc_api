@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.1.0](https://github.com/antoniosubasic/aoc_api/compare/v5.0.4...v5.1.0) - 2026-12-20
+
+### Added
+
+- read a puzzle page and split it into its parts
+
+### Dependencies
+
+- *(deps)* bump serde and pin-project-lite past their yanked releases
+
 ## [5.0.4](https://github.com/antoniosubasic/aoc_api/compare/v5.0.3...v5.0.4) - 2026-12-01
 
 ### Documentation
