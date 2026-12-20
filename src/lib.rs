@@ -1,6 +1,6 @@
 //! A typed client for [Advent of Code](https://adventofcode.com).
 //!
-//! It downloads puzzle inputs and samples, reads how many stars an account has
+//! It downloads puzzle inputs and pages, reads how many stars an account has
 //! earned, and submits answers. The site has no API, so every reply is a page
 //! meant for a browser; recognising them is [`parse`]'s job and nothing else's.
 //!

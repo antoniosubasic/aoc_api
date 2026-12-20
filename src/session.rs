@@ -181,6 +181,20 @@ impl<T: Transport> Session<T> {
         input_lines(&self.transport, puzzle).await
     }
 
+    /// A puzzle's page, as the site sent it.
+    ///
+    /// It shows part two's description only once part one is solved; read
+    /// what each part says with [`parse::articles`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Unauthorized`] if the cookie was not accepted,
+    /// [`Error::Locked`] if the puzzle has not unlocked yet, or
+    /// [`Error::Transport`] if the request failed.
+    pub async fn puzzle_page(&self, puzzle: Puzzle) -> Result<String, Error> {
+        puzzle_page(&self.transport, puzzle).await
+    }
+
     /// Every sample block on a puzzle's page, in the order they appear.
     ///
     /// # Errors
@@ -189,6 +203,11 @@ impl<T: Transport> Session<T> {
     /// [`Error::Locked`] if the puzzle has not unlocked yet, or
     /// [`Error::Transport`] if the request failed. An unsolved puzzle still
     /// has samples, but a locked one has no page at all.
+    #[deprecated(
+        since = "5.1.0",
+        note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+    )]
+    #[allow(deprecated)]
     pub async fn samples(&self, puzzle: Puzzle) -> Result<Vec<String>, Error> {
         samples(&self.transport, puzzle).await
     }
@@ -201,6 +220,11 @@ impl<T: Transport> Session<T> {
     /// blocks than that, [`Error::Unauthorized`] if the cookie was not
     /// accepted, [`Error::Locked`] if the puzzle has not unlocked yet, or
     /// [`Error::Transport`] if the request failed.
+    #[deprecated(
+        since = "5.1.0",
+        note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+    )]
+    #[allow(deprecated)]
     pub async fn sample_text(&self, puzzle: Puzzle, nth: u8) -> Result<String, Error> {
         sample_text(&self.transport, puzzle, nth).await
     }
@@ -213,6 +237,11 @@ impl<T: Transport> Session<T> {
     /// blocks than that, [`Error::Unauthorized`] if the cookie was not
     /// accepted, [`Error::Locked`] if the puzzle has not unlocked yet, or
     /// [`Error::Transport`] if the request failed.
+    #[deprecated(
+        since = "5.1.0",
+        note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+    )]
+    #[allow(deprecated)]
     pub async fn sample_lines(&self, puzzle: Puzzle, nth: u8) -> Result<Vec<String>, Error> {
         sample_lines(&self.transport, puzzle, nth).await
     }
@@ -295,12 +324,30 @@ pub async fn input_lines<T: Transport>(
     Ok(lines(&input_text(transport, puzzle).await?))
 }
 
+/// A puzzle's page, as the site sent it.
+///
+/// It shows part two's description only once part one is solved; read what
+/// each part says with [`parse::articles`].
+///
+/// # Errors
+///
+/// As [`input_text`]. An unsolved puzzle still has a page, but a locked one
+/// has none.
+pub async fn puzzle_page<T: Transport>(transport: &T, puzzle: Puzzle) -> Result<String, Error> {
+    page(transport, puzzle).await
+}
+
 /// Every sample block on a puzzle's page, in the order they appear.
 ///
 /// # Errors
 ///
 /// As [`input_text`]. An unsolved puzzle still has samples, but a locked one
 /// has no page at all.
+#[deprecated(
+    since = "5.1.0",
+    note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+)]
+#[allow(deprecated)]
 pub async fn samples<T: Transport>(transport: &T, puzzle: Puzzle) -> Result<Vec<String>, Error> {
     Ok(parse::samples(&page(transport, puzzle).await?))
 }
@@ -311,6 +358,11 @@ pub async fn samples<T: Transport>(transport: &T, puzzle: Puzzle) -> Result<Vec<
 ///
 /// As [`samples`], plus [`Error::Parse`] if the page has fewer sample blocks
 /// than that, or if `nth` is zero.
+#[deprecated(
+    since = "5.1.0",
+    note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+)]
+#[allow(deprecated)]
 pub async fn sample_text<T: Transport>(
     transport: &T,
     puzzle: Puzzle,
@@ -330,6 +382,11 @@ pub async fn sample_text<T: Transport>(
 /// # Errors
 ///
 /// As [`sample_text`].
+#[deprecated(
+    since = "5.1.0",
+    note = "markup alone cannot tell a sample from an illustration; read `parse::articles` from `puzzle_page` instead"
+)]
+#[allow(deprecated)]
 pub async fn sample_lines<T: Transport>(
     transport: &T,
     puzzle: Puzzle,
@@ -521,6 +578,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_puzzle_page_comes_back_as_the_site_sent_it() {
+        let session = session(FakeTransport::serving(PUZZLE));
+
+        let page = session
+            .puzzle_page(puzzle())
+            .await
+            .expect("the fake replies");
+
+        assert_eq!(page, PUZZLE);
+        assert_eq!(
+            session.transport().requested_urls(),
+            ["https://adventofcode.com/2020/day/1"]
+        );
+    }
+
+    #[tokio::test]
+    #[allow(deprecated)]
     async fn samples_come_from_the_puzzle_page() {
         let session = session(FakeTransport::serving(PUZZLE));
 
@@ -537,6 +611,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn a_sample_zero_never_reaches_the_transport() {
         let session = session(FakeTransport::new());
 

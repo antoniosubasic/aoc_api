@@ -100,21 +100,58 @@ pub enum Submission {
     LoggedOut,
 }
 
-/// Every sample block on a puzzle page, in the order they appear.
+/// One part's description, as a puzzle page shows it.
 ///
-/// Samples are the `<pre><code>` blocks of the puzzle text. Emphasis markup
-/// inside them is dropped and HTML entities are decoded, so what comes back is
-/// what the puzzle shows rather than what the page source says.
+/// A page carries an article for each part the account can see: part one's
+/// alone until part one is solved, both after that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Article {
+    /// The part the article describes.
+    pub part: Part,
+    /// The article's markup exactly as the page has it, `<article>` tags
+    /// included.
+    pub html: String,
+    /// The article's text, with markup dropped and entities decoded.
+    pub text: String,
+    /// Every preformatted block in the article, in the order they appear,
+    /// read as the puzzle shows them: markup dropped, entities decoded and
+    /// trailing newlines removed. Leading and trailing spaces on a line are
+    /// kept, because some inputs depend on them.
+    pub code_blocks: Vec<String>,
+}
+
+/// Every part's article on a puzzle page, part one first.
+///
+/// The answers the page shows as accepted sit between the articles rather than
+/// inside them, so neither [`Article::html`] nor [`Article::text`] contains
+/// them.
 #[must_use]
-pub fn samples(html: &str) -> Vec<String> {
-    all_between(html, "<pre><code>", "</code></pre>")
+pub fn articles(html: &str) -> Vec<Article> {
+    elements(html, "<article", "</article>")
         .into_iter()
-        .map(|block| {
-            decode_entities(&strip_tags(block))
-                .trim_end_matches('\n')
-                .to_owned()
+        .zip([Part::One, Part::Two])
+        .map(|(article, part)| Article {
+            part,
+            html: article.to_owned(),
+            text: decode_entities(&strip_tags(article)),
+            code_blocks: code_blocks(article),
         })
         .collect()
+}
+
+/// Every sample block on a puzzle page, in the order they appear.
+///
+/// Samples are the `<pre>` blocks of the puzzle text. Emphasis markup inside
+/// them is dropped and HTML entities are decoded, so what comes back is what
+/// the puzzle shows rather than what the page source says.
+#[deprecated(
+    since = "5.1.0",
+    note = "markup alone cannot tell a sample from an illustration; read `articles` from the puzzle page instead"
+)]
+#[must_use]
+pub fn samples(html: &str) -> Vec<String> {
+    code_blocks(html)
 }
 
 /// The `nth` sample block on a puzzle page, counting from one.
@@ -123,12 +160,16 @@ pub fn samples(html: &str) -> Vec<String> {
 ///
 /// Returns [`ParseError::SampleZero`] if `nth` is zero, or
 /// [`ParseError::Sample`] if the page has fewer blocks than that.
+#[deprecated(
+    since = "5.1.0",
+    note = "markup alone cannot tell a sample from an illustration; read `articles` from the puzzle page instead"
+)]
 pub fn sample(html: &str, nth: u8) -> Result<String, ParseError> {
     let index = usize::from(nth)
         .checked_sub(1)
         .ok_or(ParseError::SampleZero)?;
 
-    let samples = samples(html);
+    let samples = code_blocks(html);
     let found = samples.len();
 
     samples.into_iter().nth(index).ok_or(ParseError::Sample {
@@ -418,6 +459,55 @@ fn all_between<'a>(haystack: &'a str, start: &str, end: &str) -> Vec<&'a str> {
     found
 }
 
+/// Every element `tag` opens (as in `<pre`), from its opening tag through
+/// `close`.
+fn elements<'a>(html: &'a str, tag: &str, close: &str) -> Vec<&'a str> {
+    let mut found = Vec::new();
+    let mut rest = html;
+
+    while let Some(index) = rest.find(tag) {
+        let element = &rest[index..];
+        let name_end = &element[tag.len()..];
+
+        // `<pre` is also how `<prefix>` starts, so only a name that ends here
+        // is this element.
+        if !name_end.starts_with(['>', ' ', '\t', '\n', '\r']) {
+            rest = name_end;
+            continue;
+        }
+
+        let Some(stop) = element.find(close) else {
+            break;
+        };
+        let end = stop + close.len();
+
+        found.push(&element[..end]);
+        rest = &element[end..];
+    }
+
+    found
+}
+
+/// Every `<pre>` block in `html`, read as the puzzle shows it.
+///
+/// The opening tag is matched with its attributes, because the site writes
+/// most blocks as `<pre><code>` but some as `<pre class="wrap"><code>`.
+fn code_blocks(html: &str) -> Vec<String> {
+    elements(html, "<pre", "</pre>")
+        .into_iter()
+        .map(|element| {
+            let inner = element
+                .find('>')
+                .and_then(|open| element.get(open + 1..element.len() - "</pre>".len()))
+                .unwrap_or_default();
+
+            decode_entities(&strip_tags(inner))
+                .trim_end_matches('\n')
+                .to_owned()
+        })
+        .collect()
+}
+
 /// Drops every tag, keeping the text between them.
 fn strip_tags(html: &str) -> String {
     let mut text = String::with_capacity(html.len());
@@ -564,6 +654,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn samples_are_read_without_their_markup() {
         let samples = samples(PUZZLE);
 
@@ -576,11 +667,13 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn emphasis_and_entities_inside_a_sample_are_resolved() {
         assert_eq!(sample(PUZZLE, 2).as_deref(), Ok("3 & 4 <target>\n7 > 5"));
     }
 
     #[test]
+    #[allow(deprecated)]
     fn asking_for_a_sample_a_page_does_not_have_says_how_many_there_are() {
         assert_eq!(
             sample(PUZZLE, 3),
@@ -592,8 +685,81 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn there_is_no_sample_zero_because_they_count_from_one() {
         assert_eq!(sample(PUZZLE, 0), Err(ParseError::SampleZero));
+    }
+
+    #[test]
+    fn each_part_has_its_own_article() {
+        let articles = articles(PUZZLE);
+
+        assert_eq!(articles.len(), 2);
+        assert_eq!(articles[0].part, Part::One);
+        assert_eq!(articles[1].part, Part::Two);
+        assert!(articles[0].html.starts_with("<article class=\"day-desc\">"));
+        assert!(articles[0].html.ends_with("</article>"));
+        assert!(articles[1].text.contains("three entries that sum to 2020"));
+    }
+
+    #[test]
+    fn an_article_holds_only_its_own_blocks_with_markup_resolved() {
+        let articles = articles(PUZZLE);
+
+        assert_eq!(
+            articles[0].code_blocks,
+            ["1721\n979\n366\n299\n675\n1456", "3 & 4 <target>\n7 > 5"]
+        );
+        assert_eq!(articles[1].code_blocks, Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_accepted_answers_are_not_part_of_any_article() {
+        for article in articles(PUZZLE) {
+            assert!(!article.text.contains("Your puzzle answer was"));
+            assert!(!article.text.contains("241861950"));
+        }
+    }
+
+    #[test]
+    fn an_unsolved_page_has_only_the_first_article() {
+        let page = "<main><article class=\"day-desc\"><h2>--- Day 1 ---</h2>\
+                    <pre><code>1\n2\n</code></pre></article>\
+                    <form method=\"post\" action=\"1/answer\"></form></main>";
+
+        let articles = articles(page);
+
+        assert_eq!(articles.len(), 1);
+        assert_eq!(articles[0].part, Part::One);
+        assert_eq!(articles[0].code_blocks, ["1\n2"]);
+    }
+
+    #[test]
+    fn a_block_with_attributes_on_its_pre_tag_is_still_read() {
+        let page = "<article><pre class=\"wrap\"><code>The first floor contains \
+                    a chip.\n</code></pre><pre><code>F1 E\n</code></pre></article>";
+
+        assert_eq!(
+            articles(page)[0].code_blocks,
+            ["The first floor contains a chip.", "F1 E"]
+        );
+    }
+
+    #[test]
+    fn spaces_that_line_up_a_block_are_kept() {
+        let page = "<article><pre><code>    [D]    \n[N] [C]    \n 1   2 \n</code></pre></article>";
+
+        assert_eq!(
+            articles(page)[0].code_blocks,
+            ["    [D]    \n[N] [C]    \n 1   2 "]
+        );
+    }
+
+    #[test]
+    fn a_tag_that_only_starts_like_pre_is_not_a_block() {
+        let page = "<article><preview>not a block</preview><pre><code>x</code></pre></article>";
+
+        assert_eq!(articles(page)[0].code_blocks, ["x"]);
     }
 
     #[test]

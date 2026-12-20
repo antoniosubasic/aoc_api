@@ -9,7 +9,7 @@
 use aoc_api::{
     Error, Part, Puzzle, Session, Verdict,
     http::{Response, fake::FakeTransport},
-    session,
+    parse, session,
 };
 use std::{fmt, sync::Arc, time::Duration};
 
@@ -137,6 +137,7 @@ fn both_ways<T: fmt::Debug>(
 /// different error. Every endpoint is checked, because prose alone would not
 /// stop a method from quietly growing a retry of its own.
 #[test]
+#[allow(deprecated)]
 fn every_method_makes_the_same_request_as_its_free_function() {
     let input = "1721\n979\n366\n";
 
@@ -149,6 +150,11 @@ fn every_method_makes_the_same_request_as_its_free_function() {
         &[input],
         async |session| session.input_lines(puzzle()).await,
         async |transport| session::input_lines(transport, puzzle()).await,
+    );
+    both_ways(
+        &[PUZZLE_PAGE],
+        async |session| session.puzzle_page(puzzle()).await,
+        async |transport| session::puzzle_page(transport, puzzle()).await,
     );
     both_ways(
         &[PUZZLE_PAGE],
@@ -244,6 +250,7 @@ fn a_coordinate_that_is_not_a_puzzle_never_reaches_the_transport() {
 }
 
 #[test]
+#[allow(deprecated)]
 fn samples_and_accepted_answers_come_off_the_puzzle_page() {
     let transport = FakeTransport::new();
     transport.push_body(PUZZLE_PAGE).push_body(PUZZLE_PAGE);
@@ -260,4 +267,17 @@ fn samples_and_accepted_answers_come_off_the_puzzle_page() {
             .expect("part two is solved on this page");
         assert_eq!(answer, "241861950");
     });
+}
+
+#[test]
+fn a_puzzle_page_is_read_one_part_at_a_time() {
+    let session = Session::with_transport(FakeTransport::serving(PUZZLE_PAGE));
+
+    let page = block_on(session.puzzle_page(puzzle())).expect("the fake replies");
+    let articles = parse::articles(&page);
+
+    assert_eq!(articles.len(), 2);
+    assert_eq!(articles[0].part, Part::One);
+    assert!(articles[0].code_blocks[0].starts_with("1721"));
+    assert_eq!(articles[1].part, Part::Two);
 }
